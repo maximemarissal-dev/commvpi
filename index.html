@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carte Commerciaux VPI — Bâtiment 2026</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, sans-serif; background: #f0efe9; color: #1a1a18; min-height: 100vh; }
+#app { display: flex; gap: 14px; padding: 14px; min-height: 100vh; }
+#sidebar { width: 270px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: 100vh; padding-bottom: 14px; }
+#map-wrap { flex: 1; background: #fff; border-radius: 14px; border: 0.5px solid #ddd; display: flex; align-items: flex-start; justify-content: center; overflow: hidden; position: relative; }
+.card { background: #fff; border: 0.5px solid #e0dfd8; border-radius: 12px; padding: 12px; }
+.stitle { font-size: 10px; font-weight: 500; color: #aaa; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+.apphead { font-size: 14px; font-weight: 700; color: #1a1a18; }
+.appsub { font-size: 11px; color: #bbb; margin-top: 2px; }
+.save-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #2ECC71; margin-right: 4px; vertical-align: middle; }
+
+/* Recherche */
+#search { width: 100%; font-size: 12.5px; border: 0.5px solid #ddd; border-radius: 8px; padding: 6px 10px; background: #fff; color: #1a1a18; outline: none; }
+#search:focus { border-color: #aaa; }
+
+/* Filtres régions */
+.region-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.rfbtn { font-size: 10px; padding: 3px 8px; border-radius: 20px; border: 1.5px solid transparent; cursor: pointer; font-weight: 500; opacity: 0.5; transition: opacity 0.15s; }
+.rfbtn.on { opacity: 1; }
+
+/* Liste commerciaux */
+#clist { display: flex; flex-direction: column; gap: 2px; max-height: 340px; overflow-y: auto; }
+.c-item { display: flex; align-items: center; gap: 7px; padding: 7px 8px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; }
+.c-item:hover { background: #f5f4f0; }
+.c-item.active { border-color: #333; background: #f5f4f0; }
+.c-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.c-info { flex: 1; min-width: 0; }
+.c-name { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-meta { font-size: 10.5px; color: #aaa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-count { font-size: 11px; color: #bbb; flex-shrink: 0; }
+
+/* Panneau détail */
+#detail-panel { display: none; }
+#detail-panel.visible { display: block; }
+.detail-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.detail-region { font-size: 11px; color: #aaa; margin-bottom: 10px; }
+.detail-tel { font-size: 13px; color: #1a1a18; margin-bottom: 8px; }
+.detail-tel a { color: inherit; text-decoration: none; }
+.detail-tel a:hover { text-decoration: underline; }
+.detail-depts { display: flex; flex-wrap: wrap; gap: 4px; }
+.dept-tag { font-size: 11px; padding: 2px 7px; border-radius: 4px; font-weight: 500; }
+
+/* Tooltip */
+#tooltip { position: fixed; background: #fff; border: 0.5px solid #ccc; border-radius: 10px; padding: 8px 12px; font-size: 12px; pointer-events: none; z-index: 100; display: none; box-shadow: 0 4px 14px rgba(0,0,0,0.1); min-width: 160px; }
+.tt-code { font-size: 10px; color: #aaa; }
+.tt-name { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.tt-comm { font-size: 12px; display: flex; align-items: center; gap: 5px; }
+.tt-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* Carte */
+#map { width: 100%; height: 100%; }
+svg path { cursor: pointer; transition: fill 0.15s, opacity 0.1s; }
+svg path:hover { opacity: 0.75; }
+.dept-label { font-size: 6.5px; fill: #777; pointer-events: none; font-family: -apple-system, sans-serif; font-weight: 500; }
+
+/* Mode bar */
+.mode-bar { display: flex; gap: 5px; }
+.mbtn { flex: 1; font-size: 12px; padding: 6px 4px; border: 0.5px solid #ddd; border-radius: 8px; background: #fff; color: #aaa; cursor: pointer; text-align: center; }
+.mbtn.on { background: #f5f4f0; color: #1a1a18; font-weight: 500; border-color: #bbb; }
+
+/* Attribution numéros */
+textarea { width: 100%; font-size: 12px; border: 0.5px solid #ddd; border-radius: 8px; padding: 6px 8px; background: #fff; color: #1a1a18; resize: vertical; font-family: 'SF Mono', Menlo, monospace; line-height: 1.5; outline: none; }
+textarea:focus { border-color: #aaa; }
+.abtn { width: 100%; font-size: 12px; padding: 7px; border: 0.5px solid #ddd; border-radius: 8px; background: #fff; color: #1a1a18; cursor: pointer; margin-top: 5px; }
+.abtn:hover { background: #f5f4f0; }
+.feedback { font-size: 11px; margin-top: 5px; min-height: 13px; }
+
+/* Swatches */
+.swatches { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+.sw { width: 18px; height: 18px; border-radius: 50%; cursor: pointer; border: 2.5px solid transparent; transition: transform 0.1s; }
+.sw:hover { transform: scale(1.2); }
+.sw.on { border-color: #222; }
+
+/* Ajouter commercial */
+.row { display: flex; gap: 6px; }
+.row input { flex: 1; font-size: 12.5px; border: 0.5px solid #ddd; border-radius: 8px; padding: 6px 8px; background: #fff; color: #1a1a18; outline: none; }
+.row input:focus { border-color: #aaa; }
+.row button { font-size: 16px; line-height: 1; padding: 4px 10px; border: 0.5px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; }
+.row button:hover { background: #f5f4f0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+
+    <div class="card">
+      <div class="apphead">VPI — Carte Commerciaux</div>
+      <div class="appsub"><span class="save-dot" id="savedot"></span><span id="savelabel">Bâtiment 2026</span></div>
+    </div>
+
+    <div class="card">
+      <div class="stitle">Rechercher</div>
+      <input id="search" type="text" placeholder="Nom, département, région..." oninput="renderCList()" />
+    </div>
+
+    <div class="card">
+      <div class="stitle">Régions</div>
+      <div class="region-filters" id="region-filters"></div>
+    </div>
+
+    <div class="card">
+      <div class="stitle">Commerciaux <span id="ccount" style="color:#bbb;font-weight:400"></span></div>
+      <div id="clist"></div>
+    </div>
+
+    <div class="card" id="detail-panel">
+      <div class="stitle">Fiche commerciale</div>
+      <div id="detail-content"></div>
+    </div>
+
+    <div class="card">
+      <div class="stitle">Mode</div>
+      <div class="mode-bar">
+        <div class="mbtn on" id="m-assign" onclick="setMode('assign')">Attribuer</div>
+        <div class="mbtn" id="m-view" onclick="setMode('view')">Vue seule</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stitle">Attribution par numéros</div>
+      <div style="font-size:11px;color:#aaa;margin-bottom:6px;">Numéros séparés par virgules, espaces ou lignes.</div>
+      <textarea id="dinput" rows="3" placeholder="ex: 59, 62, 80, 02"></textarea>
+      <button class="abtn" onclick="applyList()">✓ Attribuer au commercial sélectionné</button>
+      <button class="abtn" onclick="clearList()" style="margin-top:3px;">✕ Retirer ces départements</button>
+      <div id="fb" class="feedback"></div>
+    </div>
+
+    <div class="card">
+      <div class="stitle">Ajouter un commercial</div>
+      <div class="row" style="margin-bottom:6px;">
+        <input id="nname" type="text" placeholder="Nom prénom..." onkeydown="if(event.key==='Enter')addC()" />
+        <button onclick="addC()">+</button>
+      </div>
+      <input id="ntel" type="text" placeholder="Téléphone..." style="width:100%;font-size:12px;border:0.5px solid #ddd;border-radius:8px;padding:6px 8px;margin-bottom:6px;outline:none;background:#fff;color:#1a1a18;" />
+      <div class="swatches" id="swatches"></div>
+    </div>
+
+    <div class="card">
+      <div class="stitle">Actions</div>
+      <button class="abtn" onclick="resetAssign()" style="color:#E67E22;">Réinitialiser attributions</button>
+      <button class="abtn" onclick="resetAll()" style="color:#e74c3c;margin-top:4px;">Réinitialiser tout</button>
+    </div>
+
+  </div>
+
+  <div id="map-wrap">
+    <div id="tooltip"></div>
+    <svg id="map" viewBox="0 0 680 760" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+</div>
+
+<script>
+// ── DONNÉES CARTE ──────────────────────────────────────────────────────────────
+const DEPT_DATA = {
+  "01": {d:"M468.1,437.4 L473.3,433.0 L483.8,433.0 L489.1,433.6 L502.2,445.0 L500.5,453.2 L494.8,472.8 L490.4,477.8 L478.6,477.8 L470.7,473.4 L465.4,462.1 L464.6,452.6 L468.1,437.4 Z",name:"Ain",cx:480.7,cy:453.0},
+  "02": {d:"M378.7,200.2 L391.9,194.7 L413.3,188.6 L420.3,200.2 L428.2,202.9 L418.1,220.5 L410.3,238.8 L396.3,240.8 L377.4,232.7 L367.4,225.9 L367.4,220.5 L378.7,200.2 Z",name:"Aisne",cx:395.7,cy:213.8},
+  "03": {d:"M343.7,411.3 L363.4,410.0 L383.1,410.6 L397.6,410.6 L408.1,438.7 L400.6,449.4 L382.2,457.7 L365.6,457.0 L352.0,452.6 L345.9,438.0 L343.7,425.3 L343.7,411.3 Z",name:"Allier",cx:369.1,cy:431.0},
+  "04": {d:"M493.4,544.9 L510.1,536.9 L529.8,533.8 L546.4,544.9 L546.4,567.6 L540.7,587.7 L527.6,598.1 L521.5,605.3 L501.3,601.1 L487.3,595.0 L486.4,568.8 L490.4,555.4 L493.4,544.9 Z",name:"Alpes-de-Haute-Provence",cx:513.4,cy:568.0},
+  "05": {d:"M489.9,516.5 L501.3,516.5 L518.8,512.1 L546.9,516.5 L546.4,527.6 L546.4,544.9 L529.8,533.8 L510.1,536.9 L493.4,544.9 L490.4,536.9 L489.9,524.5 L489.9,516.5 Z",name:"Hautes-Alpes",cx:512.8,cy:527.3},
+  "06": {d:"M533.3,563.9 L549.5,563.9 L564.8,579.8 L579.3,593.8 L579.3,618.0 L564.8,618.0 L545.1,618.0 L533.3,611.4 L521.5,605.3 L527.6,587.7 L533.3,576.8 L533.3,563.9 Z",name:"Alpes-Maritimes",cx:547.1,cy:591.7},
+  "07": {d:"M411.1,484.1 L431.3,482.8 L455.8,482.8 L455.8,502.8 L451.0,518.3 L440.0,536.9 L427.8,563.3 L413.8,555.4 L404.6,546.7 L407.2,530.7 L409.4,512.1 L411.1,484.1 Z",name:"Ardèche",cx:426.6,cy:516.7},
+  "08": {d:"M419.5,188.6 L435.7,188.6 L463.7,188.6 L463.7,213.8 L463.7,238.8 L448.8,238.8 L428.2,238.8 L413.3,227.3 L413.3,213.8 L419.5,200.2 L419.5,188.6 Z",name:"Ardennes",cx:435.4,cy:211.4},
+  "09": {d:"M275.0,628.3 L291.2,622.2 L308.7,619.2 L324.0,628.3 L338.0,628.3 L338.0,646.3 L330.6,664.8 L308.7,664.8 L275.0,664.8 L275.0,646.3 L275.0,628.3 Z",name:"Ariège",cx:303.6,cy:640.1},
+  "10": {d:"M392.8,287.5 L409.4,287.5 L426.9,288.9 L442.2,287.5 L442.2,307.4 L437.8,333.0 L413.8,333.0 L392.8,327.1 L392.8,307.4 L392.8,287.5 Z",name:"Aube",cx:414.4,cy:304.7},
+  "11": {d:"M316.6,619.2 L330.6,613.2 L352.5,613.2 L374.4,616.2 L380.5,625.3 L380.5,649.3 L374.4,658.2 L352.5,667.2 L329.3,667.2 L316.6,652.2 L316.6,634.3 L316.6,619.2 Z",name:"Aude",cx:345.1,cy:636.2},
+  "12": {d:"M321.0,530.7 L339.3,527.6 L356.9,527.6 L374.4,530.7 L380.5,543.1 L380.5,561.5 L374.4,581.0 L352.5,592.0 L338.9,598.1 L326.2,592.0 L316.6,583.5 L316.6,561.5 L316.6,544.9 L321.0,530.7 Z",name:"Aveyron",cx:344.0,cy:557.5},
+  "13": {d:"M427.8,590.8 L444.4,585.9 L461.9,587.1 L475.1,589.0 L486.4,595.0 L486.4,613.2 L479.4,636.1 L461.9,636.1 L444.4,634.3 L427.8,625.3 L422.5,610.2 L427.8,590.8 Z",name:"Bouches-du-Rhône",cx:453.8,cy:607.8},
+  "14": {d:"M196.2,242.1 L221.1,242.1 L251.8,244.1 L261.9,242.1 L261.9,260.9 L256.2,282.2 L244.8,293.5 L225.5,293.5 L208.4,293.5 L196.2,284.2 L196.2,267.6 L196.2,242.1 Z",name:"Calvados",cx:226.4,cy:265.7},
+  "15": {d:"M325.3,489.1 L339.3,489.1 L361.2,489.1 L382.2,489.1 L382.2,512.1 L374.4,530.7 L361.2,540.0 L352.5,547.4 L325.3,547.4 L325.3,530.7 L325.3,509.0 L325.3,489.1 Z",name:"Cantal",cx:348.3,cy:513.6},
+  "16": {d:"M241.3,458.9 L260.5,458.9 L284.6,458.9 L284.6,480.9 L278.1,499.7 L264.9,513.4 L238.6,513.4 L224.6,513.4 L224.6,493.4 L234.3,484.1 L241.3,468.4 L241.3,458.9 Z",name:"Charente",cx:251.6,cy:483.5},
+  "17": {d:"M177.4,441.8 L190.5,441.8 L216.8,441.8 L241.3,441.8 L241.3,458.9 L234.3,484.1 L224.6,493.4 L224.6,513.4 L208.0,513.4 L187.4,513.4 L177.4,499.7 L177.4,484.1 L177.4,462.1 L177.4,441.8 Z",name:"Charente-Maritime",cx:204.0,cy:473.7},
+  "18": {d:"M319.6,361.0 L339.3,359.7 L361.2,359.7 L377.4,361.0 L377.4,385.6 L370.0,404.9 L356.9,421.5 L339.3,421.5 L319.6,417.7 L319.6,398.5 L319.6,379.1 L319.6,361.0 Z",name:"Cher",cx:343.3,cy:385.9},
+  "19": {d:"M289.4,468.4 L308.7,466.5 L326.2,468.4 L335.0,468.4 L352.0,468.4 L352.0,490.3 L343.7,509.0 L326.2,528.9 L308.7,528.9 L289.4,524.5 L289.4,499.7 L289.4,480.9 L289.4,468.4 Z",name:"Corrèze",cx:315.3,cy:490.1},
+  "21": {d:"M421.6,338.9 L435.7,336.9 L457.5,338.9 L475.1,338.9 L486.0,338.9 L486.0,366.2 L479.4,392.0 L470.7,404.9 L453.2,404.9 L435.7,404.9 L421.6,404.9 L421.6,385.6 L421.6,359.7 L421.6,338.9 Z",name:"Côte-d'Or",cx:449.1,cy:368.2},
+  "22": {d:"M83.2,282.9 L111.7,280.9 L138.0,284.2 L168.6,282.9 L176.5,282.9 L176.5,307.4 L164.2,327.1 L146.7,333.0 L120.4,333.0 L98.6,333.0 L83.2,327.1 L83.2,307.4 L83.2,282.9 Z",name:"Côtes-d'Armor",cx:125.7,cy:305.0},
+  "23": {d:"M289.4,429.1 L308.7,427.2 L326.2,429.1 L343.7,429.1 L343.7,449.4 L335.0,468.4 L326.2,479.0 L308.7,479.0 L289.4,474.6 L289.4,462.1 L289.4,443.1 L289.4,429.1 Z",name:"Creuse",cx:311.6,cy:449.9},
+  "24": {d:"M252.7,484.7 L269.3,482.2 L291.2,484.1 L308.7,484.7 L316.6,487.2 L316.6,512.1 L308.7,530.7 L295.6,543.1 L278.1,553.5 L252.7,553.5 L252.7,530.7 L252.7,505.9 L252.7,484.7 Z",name:"Dordogne",cx:280.6,cy:510.5},
+  "25": {d:"M486.0,349.3 L501.3,349.3 L523.2,349.3 L550.4,349.3 L550.4,372.7 L542.9,385.6 L532.0,404.9 L518.8,411.9 L501.3,411.9 L486.0,404.9 L486.0,385.6 L486.0,366.2 L486.0,349.3 Z",name:"Doubs",cx:511.6,cy:376.2},
+  "26": {d:"M445.7,500.9 L457.5,496.6 L470.7,499.7 L485.6,500.9 L485.6,524.5 L479.4,543.1 L470.7,561.5 L457.5,577.4 L445.7,577.4 L445.7,555.4 L445.7,524.5 L445.7,500.9 Z",name:"Drôme",cx:461.3,cy:530.2},
+  "27": {d:"M261.9,240.8 L278.1,240.8 L299.9,242.1 L324.5,240.8 L324.5,260.9 L317.5,280.9 L304.3,293.5 L286.8,293.5 L261.9,287.5 L261.9,267.6 L261.9,254.2 L261.9,240.8 Z",name:"Eure",cx:287.1,cy:261.9},
+  "28": {d:"M275.4,277.6 L295.6,277.6 L313.1,277.6 L324.5,277.6 L324.5,300.8 L317.5,320.5 L304.3,342.8 L286.8,342.8 L275.4,340.2 L275.4,320.5 L275.4,297.5 L275.4,277.6 Z",name:"Eure-et-Loir",cx:295.3,cy:304.4},
+  "29": {d:"M18.0,282.9 L46.0,280.9 L67.9,282.9 L83.2,282.9 L83.2,307.4 L83.2,333.0 L67.9,346.7 L46.0,351.9 L32.9,348.0 L18.0,340.2 L18.0,320.5 L18.0,300.8 L18.0,282.9 Z",name:"Finistère",cx:46.2,cy:312.4},
+  "2A": {d:"M616.0,711.5 L623.9,699.8 L628.3,683.2 L637.0,679.0 L645.8,683.2 L654.6,699.8 L662.0,714.5 L658.9,729.1 L650.2,742.0 L632.7,742.0 L619.5,735.0 L616.0,723.3 L616.0,711.5 Z",name:"Corse-du-Sud",cx:635.5,cy:711.8},
+  "2B": {d:"M616.0,711.5 L616.0,699.8 L623.9,685.0 L637.0,673.1 L645.8,667.2 L656.7,673.1 L662.0,687.9 L662.0,705.7 L654.6,699.8 L645.8,683.2 L637.0,679.0 L628.3,683.2 L623.9,699.8 L616.0,711.5 Z",name:"Haute-Corse",cx:637.5,cy:690.0},
+  "30": {d:"M385.7,548.0 L400.6,543.1 L418.1,546.1 L440.0,548.0 L455.8,548.0 L455.8,573.7 L448.8,592.0 L435.7,610.2 L418.1,618.0 L400.6,618.0 L385.7,610.2 L385.7,585.9 L385.7,564.5 L385.7,548.0 Z",name:"Gard",cx:414.4,cy:575.3},
+  "31": {d:"M275.0,592.0 L291.2,590.8 L308.7,589.0 L330.6,592.0 L338.0,601.1 L338.0,622.2 L330.6,640.3 L313.1,652.2 L295.6,664.8 L275.0,664.8 L275.0,646.3 L275.0,616.2 L275.0,592.0 Z",name:"Haute-Garonne",cx:301.6,cy:620.3},
+  "32": {d:"M239.5,581.6 L256.2,579.8 L273.7,581.6 L292.1,581.6 L292.1,604.1 L282.4,622.2 L269.3,637.3 L251.8,637.3 L239.5,634.3 L239.5,616.2 L239.5,598.1 L239.5,581.6 Z",name:"Gers",cx:259.6,cy:604.6},
+  "33": {d:"M187.4,509.0 L203.6,507.2 L225.5,509.0 L247.4,509.0 L252.7,509.0 L252.7,536.9 L247.4,555.4 L234.3,574.3 L212.4,574.3 L194.9,567.6 L187.4,555.4 L187.4,536.9 L187.4,518.3 L187.4,509.0 Z",name:"Gironde",cx:214.8,cy:533.7},
+  "34": {d:"M338.0,592.0 L356.9,590.8 L378.7,592.0 L400.6,595.0 L417.3,592.0 L417.3,610.2 L409.4,628.3 L396.3,637.3 L374.4,637.3 L356.9,634.3 L338.0,625.3 L338.0,610.2 L338.0,592.0 Z",name:"Hérault",cx:373.8,cy:610.5},
+  "35": {d:"M140.1,286.2 L159.8,284.2 L181.7,286.2 L196.2,286.2 L196.2,307.4 L190.5,327.1 L177.4,343.5 L159.8,343.5 L140.1,340.2 L140.1,320.5 L140.1,300.8 L140.1,286.2 Z",name:"Ille-et-Vilaine",cx:163.5,cy:309.3},
+  "36": {d:"M275.4,385.0 L291.2,385.0 L308.7,385.0 L329.7,385.0 L329.7,404.9 L321.8,424.0 L308.7,436.8 L291.2,447.5 L275.4,447.5 L275.4,430.4 L275.4,411.3 L275.4,385.0 Z",name:"Indre",cx:296.5,cy:410.6},
+  "37": {d:"M244.8,368.8 L260.5,366.2 L278.1,368.8 L296.4,368.8 L296.4,385.6 L291.2,404.9 L278.1,413.2 L260.5,413.2 L244.8,409.4 L244.8,392.0 L244.8,379.1 L244.8,368.8 Z",name:"Indre-et-Loire",cx:265.4,cy:386.6},
+  "38": {d:"M455.8,482.8 L470.7,480.9 L488.2,482.8 L505.7,487.2 L521.9,493.4 L521.9,512.1 L514.5,530.7 L501.3,547.4 L488.2,547.4 L470.7,543.1 L455.8,536.9 L455.8,518.3 L455.8,499.7 L455.8,482.8 Z",name:"Isère",cx:483.0,cy:510.4},
+  "39": {d:"M468.1,366.2 L479.4,363.0 L492.6,366.2 L504.4,366.2 L504.4,385.6 L499.1,404.9 L488.2,424.0 L475.1,445.0 L468.1,445.0 L468.1,430.4 L468.1,404.9 L468.1,385.6 L468.1,366.2 Z",name:"Jura",cx:480.9,cy:396.4},
+  "40": {d:"M165.1,555.4 L181.7,552.3 L203.6,552.3 L225.5,552.3 L247.4,555.4 L252.7,561.5 L252.7,585.9 L245.2,604.1 L229.9,617.4 L212.4,617.4 L190.5,610.2 L165.1,598.1 L165.1,579.8 L165.1,567.6 L165.1,555.4 Z",name:"Landes",cx:204.5,cy:577.7},
+  "41": {d:"M275.4,333.7 L291.2,332.3 L308.7,333.7 L336.3,333.7 L336.3,353.2 L330.6,372.7 L313.1,385.0 L295.6,385.0 L275.4,382.4 L275.4,366.2 L275.4,350.0 L275.4,333.7 Z",name:"Loir-et-Cher",cx:299.1,cy:355.1},
+  "42": {d:"M397.6,438.7 L413.8,436.8 L431.3,438.7 L451.0,443.1 L451.0,462.1 L444.4,480.9 L431.3,496.6 L418.1,509.0 L397.6,509.0 L397.6,487.2 L397.6,462.1 L397.6,438.7 Z",name:"Loire",cx:419.1,cy:466.9},
+  "43": {d:"M367.4,489.1 L383.1,487.2 L400.6,489.1 L411.1,489.1 L411.1,509.0 L405.0,530.7 L391.9,540.0 L374.4,547.4 L367.4,543.1 L367.4,524.5 L367.4,505.9 L367.4,489.1 Z",name:"Haute-Loire",cx:384.5,cy:512.0},
+  "44": {d:"M131.4,344.1 L151.1,342.2 L173.0,344.1 L196.2,344.1 L196.2,366.2 L190.5,385.6 L177.4,395.9 L155.5,395.9 L131.4,392.0 L131.4,372.7 L131.4,356.5 L131.4,344.1 Z",name:"Loire-Atlantique",cx:158.1,cy:365.3},
+  "45": {d:"M311.3,306.1 L330.6,304.1 L352.5,306.1 L377.4,306.1 L377.4,327.1 L370.0,346.7 L356.9,363.0 L339.3,367.5 L311.3,367.5 L311.3,346.7 L311.3,327.1 L311.3,306.1 Z",name:"Loiret",cx:338.4,cy:331.2},
+  "46": {d:"M289.9,520.8 L304.3,518.3 L321.8,520.8 L338.9,520.8 L338.9,543.1 L330.6,558.4 L317.5,567.6 L299.9,567.6 L289.9,564.5 L289.9,549.2 L289.9,533.8 L289.9,520.8 Z",name:"Lot",cx:308.4,cy:540.5},
+  "47": {d:"M252.7,553.5 L269.3,552.3 L286.8,553.5 L296.4,553.5 L296.4,573.7 L289.0,589.0 L278.1,598.1 L260.5,598.1 L252.7,595.0 L252.7,579.8 L252.7,564.5 L252.7,553.5 Z",name:"Lot-et-Garonne",cx:270.0,cy:572.0},
+  "48": {d:"M367.4,530.7 L383.1,527.6 L400.6,530.7 L411.1,533.8 L411.1,552.3 L405.0,567.6 L391.9,577.4 L374.4,577.4 L367.4,573.7 L367.4,555.4 L367.4,543.1 L367.4,530.7 Z",name:"Lozère",cx:384.5,cy:550.0},
+  "49": {d:"M189.6,344.1 L208.0,342.2 L225.5,344.1 L247.4,344.1 L252.7,344.1 L252.7,366.2 L245.2,385.6 L229.9,395.9 L212.4,395.9 L189.6,392.0 L189.6,372.7 L189.6,356.5 L189.6,344.1 Z",name:"Maine-et-Loire",cx:217.1,cy:363.7},
+  "50": {d:"M159.0,219.2 L173.0,219.2 L190.5,220.5 L196.2,219.2 L196.2,240.8 L190.5,260.9 L177.4,280.9 L159.0,287.5 L159.0,267.6 L159.0,244.1 L159.0,219.2 Z",name:"Manche",cx:174.4,cy:243.6},
+  "51": {d:"M392.8,240.8 L409.4,239.4 L431.3,240.8 L461.1,240.8 L461.1,260.9 L453.2,280.9 L440.0,294.2 L418.1,297.5 L392.8,294.2 L392.8,274.2 L392.8,257.6 L392.8,240.8 Z",name:"Marne",cx:419.8,cy:263.5},
+  "52": {d:"M442.2,297.5 L457.5,295.5 L475.1,297.5 L498.7,297.5 L498.7,320.5 L492.6,340.2 L479.4,355.2 L461.9,355.2 L442.2,351.9 L442.2,333.7 L442.2,314.0 L442.2,297.5 Z",name:"Haute-Marne",cx:464.6,cy:321.3},
+  "53": {d:"M196.2,293.5 L212.4,290.9 L229.9,293.5 L244.8,293.5 L244.8,314.0 L238.6,333.7 L225.5,349.3 L212.4,349.3 L196.2,346.7 L196.2,327.1 L196.2,307.4 L196.2,293.5 Z",name:"Mayenne",cx:215.8,cy:316.0},
+  "54": {d:"M493.0,234.0 L510.1,234.0 L527.6,234.0 L549.0,234.0 L549.0,254.2 L540.7,274.2 L527.6,294.2 L510.1,308.0 L493.0,304.1 L493.0,287.5 L493.0,260.9 L493.0,234.0 Z",name:"Meurthe-et-Moselle",cx:514.9,cy:262.8},
+  "55": {d:"M461.1,234.0 L475.1,232.7 L488.2,234.0 L498.7,234.0 L498.7,254.2 L492.6,274.2 L479.4,294.2 L466.3,297.5 L461.1,294.2 L461.1,274.2 L461.1,254.2 L461.1,234.0 Z",name:"Meuse",cx:475.4,cy:259.3},
+  "56": {d:"M83.2,333.0 L107.3,331.7 L133.6,333.0 L176.5,333.0 L176.5,356.5 L164.2,372.7 L146.7,381.1 L120.4,381.1 L98.6,375.9 L83.2,366.2 L83.2,350.0 L83.2,333.0 Z",name:"Morbihan",cx:121.4,cy:353.9},
+  "57": {d:"M511.8,234.0 L527.6,232.7 L549.5,234.0 L577.1,234.0 L577.1,254.2 L571.4,274.2 L553.9,285.6 L536.4,285.6 L511.8,280.9 L511.8,260.9 L511.8,247.5 L511.8,234.0 Z",name:"Moselle",cx:537.7,cy:254.8},
+  "58": {d:"M367.4,361.0 L383.1,359.7 L400.6,361.0 L421.6,361.0 L421.6,385.6 L413.8,404.9 L400.6,420.9 L383.1,429.1 L367.4,427.2 L367.4,411.3 L367.4,385.6 L367.4,361.0 Z",name:"Nièvre",cx:388.4,cy:389.0},
+  "59": {d:"M353.4,125.1 L374.4,125.1 L396.3,127.9 L428.2,125.1 L428.2,152.1 L418.1,172.8 L400.6,188.6 L374.4,188.6 L353.4,185.2 L353.4,165.9 L353.4,145.2 L353.4,125.1 Z",name:"Nord",cx:382.3,cy:152.2},
+  "60": {d:"M316.6,220.5 L335.0,219.2 L356.9,220.5 L377.4,220.5 L377.4,240.8 L370.0,260.9 L356.9,267.6 L335.0,267.6 L316.6,264.2 L316.6,247.5 L316.6,234.0 L316.6,220.5 Z",name:"Oise",cx:341.0,cy:240.3},
+  "61": {d:"M208.4,270.3 L225.5,268.9 L247.4,270.3 L275.4,270.3 L275.4,294.2 L269.3,314.0 L251.8,324.5 L234.3,324.5 L208.4,320.5 L208.4,300.8 L208.4,284.2 L208.4,270.3 Z",name:"Orne",cx:235.1,cy:292.7},
+  "62": {d:"M311.8,125.1 L330.6,125.1 L353.4,125.1 L353.4,145.2 L353.4,165.9 L353.4,188.6 L330.6,188.6 L311.8,185.2 L311.8,165.9 L311.8,145.2 L311.8,125.1 Z",name:"Pas-de-Calais",cx:330.3,cy:153.2},
+  "63": {d:"M343.7,452.6 L361.2,450.7 L383.1,452.6 L411.1,455.8 L411.1,474.6 L405.0,493.4 L391.9,510.9 L374.4,510.9 L356.9,509.0 L343.7,499.7 L343.7,480.9 L343.7,462.1 L343.7,452.6 Z",name:"Puy-de-Dôme",cx:370.2,cy:477.4},
+  "64": {d:"M165.1,617.4 L186.1,613.2 L208.0,613.2 L229.9,616.2 L247.4,617.4 L252.7,628.3 L247.4,652.2 L229.9,664.8 L208.0,664.8 L186.1,658.2 L165.1,646.3 L165.1,634.3 L165.1,617.4 Z",name:"Pyrénées-Atlantiques",cx:204.3,cy:634.1},
+  "65": {d:"M243.9,617.4 L260.5,615.0 L278.1,616.2 L298.6,617.4 L298.6,640.3 L291.2,658.2 L273.7,664.8 L251.8,664.8 L243.9,658.2 L243.9,640.3 L243.9,628.3 L243.9,617.4 Z",name:"Hautes-Pyrénées",cx:264.3,cy:636.5},
+  "66": {d:"M316.6,646.3 L335.0,646.3 L356.9,650.5 L380.5,650.5 L380.5,670.1 L370.0,686.2 L348.1,686.2 L326.2,686.2 L316.6,679.0 L316.6,664.2 L316.6,646.3 Z",name:"Pyrénées-Orientales",cx:342.1,cy:664.7},
+  "67": {d:"M550.4,262.2 L567.0,260.9 L584.5,262.2 L603.8,262.2 L603.8,287.5 L597.6,307.4 L584.5,336.3 L567.0,336.3 L550.4,333.7 L550.4,314.0 L550.4,287.5 L550.4,262.2 Z",name:"Bas-Rhin",cx:571.7,cy:292.7},
+  "68": {d:"M542.9,312.0 L558.2,310.7 L577.1,312.0 L577.1,333.7 L571.4,353.2 L558.2,371.4 L542.9,371.4 L542.9,353.2 L542.9,333.7 L542.9,312.0 Z",name:"Haut-Rhin",cx:555.6,cy:336.3},
+  "69": {d:"M429.1,443.1 L444.4,441.8 L461.9,443.1 L468.1,449.4 L468.1,468.4 L461.9,484.1 L448.8,495.9 L429.1,495.9 L429.1,480.9 L429.1,462.1 L429.1,443.1 Z",name:"Rhône",cx:445.3,cy:464.3},
+  "70": {d:"M486.0,327.1 L501.3,325.8 L523.2,327.1 L542.9,327.1 L542.9,346.7 L536.4,366.2 L523.2,377.2 L505.7,377.2 L486.0,372.7 L486.0,353.2 L486.0,336.9 L486.0,327.1 Z",name:"Haute-Saône",cx:508.8,cy:347.0},
+  "71": {d:"M397.6,388.2 L413.8,386.9 L435.7,388.2 L468.1,392.0 L468.1,411.3 L461.9,430.4 L448.8,449.4 L431.3,452.6 L413.8,449.4 L397.6,443.1 L397.6,424.0 L397.6,404.9 L397.6,388.2 Z",name:"Saône-et-Loire",cx:425.3,cy:416.0},
+  "72": {d:"M234.3,304.1 L251.8,302.1 L269.3,304.1 L284.2,304.1 L284.2,327.1 L278.1,346.7 L264.9,353.2 L234.3,353.2 L234.3,336.9 L234.3,320.5 L234.3,304.1 Z",name:"Sarthe",cx:254.9,cy:323.3},
+  "73": {d:"M494.8,472.8 L510.1,468.4 L532.0,472.8 L557.8,477.8 L557.8,499.7 L549.5,518.3 L532.0,524.5 L510.1,524.5 L494.8,518.3 L494.8,499.7 L494.8,484.1 L494.8,472.8 Z",name:"Savoie",cx:518.6,cy:494.5},
+  "74": {d:"M494.8,433.6 L510.1,431.7 L532.0,433.6 L553.0,433.6 L553.0,455.8 L545.1,471.5 L532.0,480.9 L510.1,480.9 L494.8,474.6 L494.8,455.8 L494.8,443.1 L494.8,433.6 Z",name:"Haute-Savoie",cx:517.4,cy:452.4},
+  "75": {d:"M340.2,273.6 L345.9,273.6 L351.2,275.6 L348.1,280.2 L340.2,280.2 L340.2,273.6 Z",name:"Paris",cx:344.3,cy:276.1},
+  "76": {d:"M246.1,195.4 L264.9,193.4 L286.8,195.4 L321.0,195.4 L321.0,217.2 L313.1,237.4 L295.6,250.9 L273.7,250.9 L246.1,247.5 L246.1,227.3 L246.1,210.4 L246.1,195.4 Z",name:"Seine-Maritime",cx:275.6,cy:218.0},
+  "77": {d:"M351.2,264.2 L370.0,262.2 L387.5,264.2 L397.1,267.6 L397.1,287.5 L391.9,307.4 L378.7,327.1 L361.2,327.1 L351.2,323.8 L351.2,304.1 L351.2,284.2 L351.2,264.2 Z",name:"Seine-et-Marne",cx:370.0,cy:290.3},
+  "78": {d:"M306.1,262.9 L321.8,260.9 L340.2,262.9 L340.2,280.9 L335.0,297.5 L321.8,300.8 L306.1,297.5 L306.1,284.2 L306.1,262.9 Z",name:"Yvelines",cx:320.4,cy:278.9},
+  "79": {d:"M215.9,395.9 L234.3,394.6 L252.7,395.9 L252.7,417.7 L247.4,436.8 L234.3,449.4 L215.9,449.4 L215.9,430.4 L215.9,414.5 L215.9,395.9 Z",name:"Deux-Sèvres",cx:230.1,cy:418.1},
+  "80": {d:"M303.4,174.9 L321.8,172.8 L348.1,174.9 L378.7,174.9 L378.7,196.8 L370.0,213.8 L356.9,220.5 L335.0,220.5 L303.4,217.2 L303.4,200.2 L303.4,186.5 L303.4,174.9 Z",name:"Somme",cx:333.8,cy:194.0},
+  "81": {d:"M316.6,585.9 L330.6,584.1 L352.5,585.9 L375.2,589.0 L375.2,607.2 L365.6,619.2 L352.5,628.3 L330.6,619.2 L316.6,610.2 L316.6,598.1 L316.6,585.9 Z",name:"Tarn",cx:340.8,cy:601.2},
+  "82": {d:"M275.0,567.6 L291.2,566.4 L308.7,567.6 L321.0,573.7 L321.0,589.0 L313.1,598.1 L295.6,598.1 L275.0,593.2 L275.0,579.8 L275.0,567.6 Z",name:"Tarn-et-Garonne",cx:295.1,cy:580.1},
+  "83": {d:"M486.4,590.8 L505.7,589.0 L527.6,592.0 L550.8,595.0 L550.8,616.2 L540.7,634.3 L523.2,645.7 L501.3,645.7 L486.4,640.3 L486.4,622.2 L486.4,604.1 L486.4,590.8 Z",name:"Var",cx:511.0,cy:613.8},
+  "84": {d:"M445.7,563.3 L461.9,561.5 L475.1,563.3 L486.4,567.6 L486.4,585.9 L479.4,598.1 L466.3,604.1 L445.7,604.1 L445.7,585.9 L445.7,573.7 L445.7,563.3 Z",name:"Vaucluse",cx:462.2,cy:579.2},
+  "85": {d:"M139.3,390.1 L155.5,388.8 L177.4,390.1 L199.2,392.0 L215.9,395.9 L215.9,414.5 L215.9,430.4 L215.9,443.1 L199.2,443.1 L177.4,443.1 L155.5,439.9 L139.3,430.4 L139.3,411.3 L139.3,398.5 L139.3,390.1 Z",name:"Vendée",cx:175.0,cy:413.4},
+  "86": {d:"M244.8,395.9 L260.5,394.6 L278.1,395.9 L296.4,395.9 L296.4,417.7 L291.2,436.8 L278.1,447.5 L260.5,447.5 L244.8,444.4 L244.8,427.2 L244.8,411.3 L244.8,395.9 Z",name:"Vienne",cx:265.4,cy:417.6},
+  "87": {d:"M275.4,447.5 L291.2,446.3 L308.7,447.5 L333.2,450.7 L333.2,468.4 L326.2,484.1 L308.7,501.5 L291.2,501.5 L275.4,498.4 L275.4,480.9 L275.4,462.1 L275.4,447.5 Z",name:"Haute-Vienne",cx:297.4,cy:469.7},
+  "88": {d:"M493.0,308.0 L510.1,306.1 L529.8,308.0 L553.0,312.0 L553.0,333.7 L545.1,346.7 L529.8,349.3 L510.1,349.3 L493.0,345.4 L493.0,330.4 L493.0,320.5 L493.0,308.0 Z",name:"Vosges",cx:516.3,cy:326.4},
+  "89": {d:"M367.4,306.1 L383.1,304.1 L400.6,306.1 L421.6,308.7 L421.6,327.1 L413.8,346.7 L400.6,359.7 L383.1,361.0 L367.4,358.4 L367.4,340.2 L367.4,320.5 L367.4,306.1 Z",name:"Yonne",cx:388.4,cy:328.7},
+  "90": {d:"M542.9,349.3 L558.2,348.0 L577.1,349.3 L577.1,363.0 L567.0,371.4 L542.9,371.4 L542.9,359.7 L542.9,349.3 Z",name:"Territoire de Belfort",cx:556.4,cy:357.7},
+  "91": {d:"M327.1,280.2 L335.0,278.9 L343.7,280.2 L356.0,284.2 L356.0,300.8 L348.1,315.9 L335.0,315.9 L327.1,312.7 L327.1,297.5 L327.1,287.5 L327.1,280.2 Z",name:"Essonne",cx:337.2,cy:294.0},
+  "92": {d:"M336.7,270.3 L340.2,270.3 L345.5,271.6 L345.5,282.2 L339.3,282.2 L336.7,279.6 L336.7,270.3 Z",name:"Hauts-de-Seine",cx:340.1,cy:275.2},
+  "93": {d:"M345.5,268.3 L352.5,268.3 L357.7,270.9 L357.7,280.2 L351.2,280.2 L345.5,278.2 L345.5,268.3 Z",name:"Seine-Saint-Denis",cx:350.8,cy:273.5},
+  "94": {d:"M345.5,278.2 L351.2,280.2 L357.7,280.2 L357.7,294.2 L350.3,294.8 L345.5,292.8 L345.5,278.2 Z",name:"Val-de-Marne",cx:350.5,cy:285.5},
+  "95": {d:"M315.3,252.9 L330.6,250.9 L348.1,252.9 L357.7,255.5 L357.7,268.3 L351.2,268.3 L340.2,270.3 L327.1,270.3 L315.3,267.6 L315.3,259.6 L315.3,252.9 Z",name:"Val-d'Oise",cx:334.0,cy:260.9}
+};
+
+// ── DONNÉES COMMERCIAUX (issues du fichier Excel VPI 2026) ───────────────────
+const INITIAL_COMMERCIAUX = [{"name": "Eric CAPELLE", "tel": "06 76 93 02 37", "depts": ["59"], "region": "NORD - EST", "color": "#4A90E2"}, {"name": "Jules NICOULAUD", "tel": "06 61 65 00 44", "depts": ["59"], "region": "NORD - EST", "color": "#4A90E2"}, {"name": "Nicolas FINDINIER", "tel": "06 32 57 83 68", "depts": ["62", "80"], "region": "NORD - EST", "color": "#4A90E2"}, {"name": "Pierre BEREZOWSKI", "tel": "06 80 41 12 12", "depts": ["02", "08", "10", "51", "89"], "region": "NORD - EST", "color": "#4A90E2"}, {"name": "Philippe LIBOT", "tel": "06 76 92 82 43", "depts": ["52", "54", "55", "57", "70", "90"], "region": "NORD - EST", "color": "#4A90E2"}, {"name": "Jérémie MERTZ", "tel": "06 80 89 82 58", "depts": ["67", "68"], "region": "NORD - EST", "color": "#4A90E2"}, {"name": "Benjamin BAUMGARTNER", "tel": "06 11 49 23 40", "depts": ["54", "88"], "region": "NORD - EST", "color": "#4A90E2"}, {"name": "Lydia AGHER", "tel": "06 11 90 06 80", "depts": ["78", "91", "92"], "region": "IDF", "color": "#9B59B6"}, {"name": "David COLLET", "tel": "06 84 02 75 68", "depts": ["75", "77", "94"], "region": "IDF", "color": "#9B59B6"}, {"name": "Francis MUKENDI", "tel": "06 76 92 07 66", "depts": ["60", "93", "95"], "region": "IDF", "color": "#9B59B6"}, {"name": "Mirac YIGITOGLU", "tel": "06 80 59 29 55", "depts": ["14", "50", "61", "76", "27"], "region": "CENTRE - OUEST", "color": "#2ECC71"}, {"name": "Quentin SAUVAITRE", "tel": "06 80 89 82 57", "depts": ["28", "36", "37", "41", "45", "49", "72"], "region": "CENTRE - OUEST", "color": "#2ECC71"}, {"name": "Bertrand PICARD", "tel": "06 81 44 64 11", "depts": ["22", "29", "56"], "region": "CENTRE - OUEST", "color": "#2ECC71"}, {"name": "Johan ROUAUD", "tel": "06 80 11 77 32", "depts": ["35", "44", "53", "85"], "region": "CENTRE - OUEST", "color": "#2ECC71"}, {"name": "Luc LE MERCIER", "tel": "06 85 06 38 42", "depts": ["35", "44", "53", "85"], "region": "CENTRE - OUEST", "color": "#2ECC71"}, {"name": "Christophe TOP", "tel": "06 80 41 27 67", "depts": ["16", "17", "79", "86"], "region": "SUD - OUEST", "color": "#E67E22"}, {"name": "Norbert OMARD", "tel": "06 80 21 75 83", "depts": ["03", "18", "23", "58", "63"], "region": "SUD - OUEST", "color": "#E67E22"}, {"name": "David CHARTIER", "tel": "06 78 21 37 93", "depts": ["32", "33", "40", "47", "64", "65"], "region": "SUD - OUEST", "color": "#E67E22"}, {"name": "Dominique DAUGAREIL", "tel": "06 80 34 86 74", "depts": ["32", "33", "40", "47", "64", "65"], "region": "SUD - OUEST", "color": "#E67E22"}, {"name": "Régis FAYAT", "tel": "07 86 65 28 13", "depts": ["15", "19", "24", "46", "87"], "region": "SUD - OUEST", "color": "#E67E22"}, {"name": "Fabienne CLIMENT", "tel": "06 85 54 98 37", "depts": ["09", "12", "31", "81", "82"], "region": "SUD - OUEST", "color": "#E67E22"}, {"name": "Dorothée GUITARD", "tel": "06 85 06 38 40", "depts": ["09", "12", "31", "81", "82"], "region": "SUD - OUEST", "color": "#E67E22"}, {"name": "Stéphane BAR", "tel": "06 11 36 46 57", "depts": ["73", "74"], "region": "CENTRE - EST", "color": "#E25555"}, {"name": "Dorian PETIT", "tel": "06 85 41 67 47", "depts": ["38", "42", "43"], "region": "CENTRE - EST", "color": "#E25555"}, {"name": "Alexandre GUIDOU", "tel": "06 11 49 42 09", "depts": ["21", "71", "39", "25"], "region": "CENTRE - EST", "color": "#E25555"}, {"name": "Thomas BIZAGUT", "tel": "07 61 29 17 28", "depts": ["01", "38", "69"], "region": "CENTRE - EST", "color": "#E25555"}, {"name": "Emel AYDIN", "tel": "06 76 92 03 49", "depts": ["07", "26"], "region": "CENTRE - EST", "color": "#E25555"}, {"name": "Nicolas RAJNIC", "tel": "06 08 41 80 72", "depts": ["66", "11", "34", "48"], "region": "SUD - EST", "color": "#1ABC9C"}, {"name": "Arnaud PROISY", "tel": "06 83 93 43 22", "depts": ["04", "05", "30", "84"], "region": "SUD - EST", "color": "#1ABC9C"}, {"name": "Stéphane GARCIA", "tel": "06 21 92 15 11", "depts": ["06", "83"], "region": "SUD - EST", "color": "#1ABC9C"}, {"name": "Yoann PICOLET", "tel": "06 08 36 22 96", "depts": ["13", "83"], "region": "SUD - EST", "color": "#1ABC9C"}];
+
+// ── ÉTAT ──────────────────────────────────────────────────────────────────────
+const SK = 'vpi_carte_v1';
+const COLORS = ['#4A90E2','#E25555','#2ECC71','#F39C12','#9B59B6','#1ABC9C','#E67E22','#E91E63','#00BCD4','#8BC34A','#FF5722','#607D8B','#F06292','#AED581','#FFB74D','#4DB6AC'];
+let commerciaux = [], assignments = {}, selC = null, selColor = COLORS[0], mode = 'assign', ci = 0;
+let activeRegions = new Set();
+
+const REGIONS = {
+  "NORD - EST":    "#4A90E2",
+  "IDF":           "#9B59B6",
+  "CENTRE - OUEST":"#2ECC71",
+  "SUD - OUEST":   "#E67E22",
+  "CENTRE - EST":  "#E25555",
+  "SUD - EST":     "#1ABC9C",
+};
+
+// ── SAUVEGARDE ─────────────────────────────────────────────────────────────────
+function save() {
+  try {
+    localStorage.setItem(SK, JSON.stringify({ commerciaux, assignments }));
+    document.getElementById('savedot').style.background = '#2ECC71';
+    document.getElementById('savelabel').textContent = 'Sauvegardé ✓';
+    setTimeout(() => { document.getElementById('savelabel').textContent = 'Bâtiment 2026'; }, 2000);
+  } catch(e) {}
+}
+
+function load() {
+  try {
+    const d = localStorage.getItem(SK);
+    if (d) {
+      const p = JSON.parse(d);
+      commerciaux = p.commerciaux || [];
+      assignments = p.assignments || {};
+      ci = commerciaux.length;
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+
+// ── UTILITAIRES ────────────────────────────────────────────────────────────────
+function normCode(raw) {
+  const s = raw.trim().toUpperCase();
+  if (s === '2A' || s === '2B') return DEPT_DATA[s] ? s : null;
+  const n = parseInt(s, 10);
+  if (isNaN(n)) return null;
+  const code = n < 10 ? '0' + n : String(n);
+  return DEPT_DATA[code] ? code : null;
+}
+
+function parseInput() {
+  const tokens = document.getElementById('dinput').value.split(/[\s,;]+/).filter(t => t.length > 0);
+  const valid = [], invalid = [];
+  tokens.forEach(t => { const c = normCode(t); c ? valid.push(c) : invalid.push(t); });
+  return { valid, invalid };
+}
+
+function fb(msg, color) {
+  const el = document.getElementById('fb');
+  el.textContent = msg; el.style.color = color;
+  setTimeout(() => { el.textContent = ''; }, 4000);
+}
+
+// ── ACTIONS ───────────────────────────────────────────────────────────────────
+function applyList() {
+  if (!selC) { fb("Sélectionnez d'abord un commercial.", '#e74c3c'); return; }
+  const { valid, invalid } = parseInput();
+  if (!valid.length) { fb('Aucun numéro valide.', '#e74c3c'); return; }
+  valid.forEach(code => { assignments[code] = selC; });
+  updateMap(); renderCList(); showDetail(selC); save();
+  let msg = `${valid.length} département(s) attribué(s).`;
+  if (invalid.length) msg += ` Inconnus: ${invalid.join(', ')}`;
+  fb(msg, invalid.length ? '#E67E22' : '#27ae60');
+}
+
+function clearList() {
+  if (!selC) { fb("Sélectionnez d'abord un commercial.", '#e74c3c'); return; }
+  const { valid } = parseInput();
+  if (!valid.length) { fb('Aucun numéro valide.', '#e74c3c'); return; }
+  let n = 0;
+  valid.forEach(code => { if (assignments[code] === selC) { delete assignments[code]; n++; } });
+  updateMap(); renderCList(); showDetail(selC); save();
+  fb(`${n} département(s) retiré(s).`, '#607D8B');
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('m-assign').classList.toggle('on', m === 'assign');
+  document.getElementById('m-view').classList.toggle('on', m === 'view');
+}
+
+function addC() {
+  const inp = document.getElementById('nname');
+  const tel = document.getElementById('ntel').value.trim();
+  const name = inp.value.trim();
+  if (!name || commerciaux.find(c => c.name.toLowerCase() === name.toLowerCase())) { inp.value = ''; return; }
+  commerciaux.push({ name, tel, depts: [], region: '', color: selColor });
+  ci++; inp.value = ''; document.getElementById('ntel').value = '';
+  selColor = COLORS[ci % COLORS.length];
+  renderSwatches(); renderCList(); save();
+}
+
+function removeC(name) {
+  if (!confirm(`Supprimer ${name} ?`)) return;
+  commerciaux = commerciaux.filter(c => c.name !== name);
+  Object.keys(assignments).forEach(k => { if (assignments[k] === name) delete assignments[k]; });
+  if (selC === name) { selC = null; hideDetail(); }
+  renderCList(); updateMap(); save();
+}
+
+function clickDept(code) {
+  if (mode !== 'assign') return;
+  if (!selC) { fb("Sélectionnez d'abord un commercial.", '#e74c3c'); return; }
+  if (assignments[code] === selC) { delete assignments[code]; }
+  else { assignments[code] = selC; }
+  updateMap(); renderCList(); showDetail(selC); save();
+}
+
+function resetAssign() {
+  if (!confirm('Réinitialiser toutes les attributions ?')) return;
+  // Réinitialiser aux données du fichier Excel
+  commerciaux = JSON.parse(JSON.stringify(INITIAL_COMMERCIAUX));
+  assignments = {};
+  commerciaux.forEach(c => { c.depts.forEach(d => { assignments[d] = c.name; }); });
+  ci = commerciaux.length;
+  selC = null; hideDetail();
+  renderCList(); updateMap(); save();
+  fb('Attributions réinitialisées depuis le fichier Excel.', '#27ae60');
+}
+
+function resetAll() {
+  if (!confirm('Tout réinitialiser (commerciaux + attributions) ?')) return;
+  commerciaux = []; assignments = {}; selC = null; ci = 0;
+  hideDetail(); renderCList(); updateMap(); save();
+}
+
+// ── RENDU LISTE ───────────────────────────────────────────────────────────────
+function renderRegionFilters() {
+  const el = document.getElementById('region-filters');
+  el.innerHTML = Object.entries(REGIONS).map(([name, color]) => {
+    const on = activeRegions.size === 0 || activeRegions.has(name);
+    return `<div class="rfbtn${on ? ' on' : ''}" style="color:${color};border-color:${color};background:${on ? color+'18' : 'transparent'}" onclick="toggleRegion('${name}')">${name}</div>`;
+  }).join('');
+}
+
+function toggleRegion(name) {
+  if (activeRegions.has(name)) { activeRegions.delete(name); }
+  else { activeRegions.add(name); }
+  renderRegionFilters(); renderCList();
+}
+
+function renderSwatches() {
+  document.getElementById('swatches').innerHTML = COLORS.map(c =>
+    `<div class="sw${c === selColor ? ' on' : ''}" style="background:${c}" onclick="selColor='${c}';renderSwatches()"></div>`
+  ).join('');
+}
+
+function renderCList() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const filtered = commerciaux.filter(c => {
+    if (activeRegions.size > 0 && !activeRegions.has(c.region)) return false;
+    if (q) {
+      const depts = Object.entries(assignments).filter(([,v]) => v === c.name).map(([k]) => k);
+      const deptNames = depts.map(d => DEPT_DATA[d]?.name?.toLowerCase() || '');
+      return c.name.toLowerCase().includes(q) ||
+             c.region.toLowerCase().includes(q) ||
+             depts.some(d => d.includes(q)) ||
+             deptNames.some(n => n.includes(q));
+    }
+    return true;
+  });
+
+  document.getElementById('ccount').textContent = `(${filtered.length})`;
+
+  // Grouper par région
+  const grouped = {};
+  filtered.forEach(c => {
+    const r = c.region || 'Autres';
+    if (!grouped[r]) grouped[r] = [];
+    grouped[r].push(c);
+  });
+
+  let html = '';
+  Object.entries(grouped).forEach(([region, list]) => {
+    const rcolor = REGIONS[region] || '#999';
+    html += `<div style="font-size:9.5px;font-weight:600;color:${rcolor};text-transform:uppercase;letter-spacing:0.07em;margin:8px 0 3px 8px;">${region}</div>`;
+    list.forEach(c => {
+      const count = Object.values(assignments).filter(v => v === c.name).length;
+      const esc = c.name.replace(/'/g, "\\'");
+      html += `<div class="c-item${selC === c.name ? ' active' : ''}" onclick="selectC('${esc}')">
+        <div class="c-dot" style="background:${c.color}"></div>
+        <div class="c-info">
+          <div class="c-name">${c.name}</div>
+          ${c.tel ? `<div class="c-meta">📞 ${c.tel}</div>` : ''}
+        </div>
+        <span class="c-count">${count > 0 ? count : ''}</span>
+      </div>`;
+    });
+  });
+
+  document.getElementById('clist').innerHTML = html || '<div style="font-size:12px;color:#bbb;padding:8px;">Aucun résultat</div>';
+}
+
+// ── FICHE DÉTAIL ──────────────────────────────────────────────────────────────
+function selectC(name) {
+  selC = name;
+  renderCList();
+  showDetail(name);
+}
+
+function showDetail(name) {
+  const c = commerciaux.find(x => x.name === name);
+  if (!c) return;
+  const panel = document.getElementById('detail-panel');
+  const depts = Object.entries(assignments).filter(([, v]) => v === name).map(([k]) => k).sort();
+  const rcolor = REGIONS[c.region] || '#999';
+  panel.classList.add('visible');
+  document.getElementById('detail-content').innerHTML = `
+    <div class="detail-name" style="color:${c.color}">${c.name}</div>
+    <div class="detail-region" style="color:${rcolor}">${c.region || ''}</div>
+    ${c.tel ? `<div class="detail-tel">📞 <a href="tel:${c.tel.replace(/\s/g,'')}">${c.tel}</a></div>` : ''}
+    <div style="font-size:11px;color:#aaa;margin-bottom:6px;">${depts.length} département(s)</div>
+    <div class="detail-depts">${depts.map(d => `<span class="dept-tag" style="background:${c.color}22;color:${c.color}">${d} ${DEPT_DATA[d]?.name || ''}</span>`).join('')}</div>
+    <div style="margin-top:10px;display:flex;gap:6px;">
+      <button class="abtn" onclick="removeC('${name.replace(/'/g,"\\'")}');" style="color:#e74c3c;flex:1;margin:0;">Supprimer</button>
+    </div>
+  `;
+}
+
+function hideDetail() {
+  document.getElementById('detail-panel').classList.remove('visible');
+}
+
+// ── CARTE ─────────────────────────────────────────────────────────────────────
+function updateMap() {
+  Object.keys(DEPT_DATA).forEach(code => {
+    const path = document.querySelector(`#map path[data-d="${code}"]`);
+    if (!path) return;
+    const assigned = assignments[code];
+    if (assigned) {
+      const c = commerciaux.find(x => x.name === assigned);
+      path.style.fill = c ? c.color : '#ccc';
+    } else {
+      path.style.fill = '#e8e7e0';
+    }
+  });
+}
+
+const tooltip = document.getElementById('tooltip');
+document.addEventListener('mousemove', e => {
+  tooltip.style.left = (e.clientX + 14) + 'px';
+  tooltip.style.top = (e.clientY - 40) + 'px';
+});
+
+function buildMap() {
+  const svg = document.getElementById('map');
+  Object.entries(DEPT_DATA).forEach(([code, data]) => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', data.d);
+    path.setAttribute('data-d', code);
+    path.style.fill = '#e8e7e0';
+    path.style.stroke = '#c8c8c0';
+    path.style.strokeWidth = '0.7';
+
+    path.addEventListener('mouseenter', () => {
+      tooltip.style.display = 'block';
+      const assigned = assignments[code];
+      const c = assigned ? commerciaux.find(x => x.name === assigned) : null;
+      tooltip.innerHTML = `
+        <div class="tt-code">${code}</div>
+        <div class="tt-name">${data.name}</div>
+        ${c ? `<div class="tt-comm"><div class="tt-dot" style="background:${c.color}"></div><span>${c.name}</span></div>${c.tel ? `<div style="font-size:11px;color:#aaa;margin-top:2px;">📞 ${c.tel}</div>` : ''}` : '<div style="font-size:11px;color:#bbb;">Non attribué</div>'}
+      `;
+      path.style.stroke = '#555'; path.style.strokeWidth = '1.5';
+    });
+    path.addEventListener('mouseleave', () => {
+      tooltip.style.display = 'none';
+      path.style.stroke = '#c8c8c0'; path.style.strokeWidth = '0.7';
+    });
+    path.addEventListener('click', () => clickDept(code));
+    svg.appendChild(path);
+
+    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    txt.setAttribute('x', data.cx); txt.setAttribute('y', data.cy + 2.5);
+    txt.setAttribute('text-anchor', 'middle'); txt.setAttribute('class', 'dept-label');
+    txt.textContent = code;
+    svg.appendChild(txt);
+  });
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+function init() {
+  const hasData = load();
+  if (!hasData) {
+    // Première ouverture : charger les données du fichier Excel
+    commerciaux = JSON.parse(JSON.stringify(INITIAL_COMMERCIAUX));
+    assignments = {};
+    commerciaux.forEach(c => { c.depts.forEach(d => { assignments[d] = c.name; }); });
+    ci = commerciaux.length;
+    save();
+  }
+  renderSwatches();
+  renderRegionFilters();
+  renderCList();
+  buildMap();
+  updateMap();
+}
+
+init();
+</script>
+</body>
+</html>
